@@ -19,6 +19,7 @@ return new class extends Migration
             $table->integer('number_players');
             $table->integer('price_per_hour'); // in cents
             $table->json('images');
+            $table->string('city');
             $table->decimal('latitude', 10, 8);  // Location latitude
             $table->decimal('longitude', 11, 8); // Location longitude
             $table->enum('surface_type', ['grass', 'ground']);

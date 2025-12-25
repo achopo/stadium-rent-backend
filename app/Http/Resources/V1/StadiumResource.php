@@ -22,6 +22,7 @@ class StadiumResource extends JsonResource
             'numberPlayers' => $this->number_players,
             'pricePerHour' => $this->price_per_hour,
             'images' => $this->images,
+            'city' => $this->city,
             'latitude' => $this->latitude,
             'longitude' => $this->longitude,
             'surfaceType' => $this->surface_type,

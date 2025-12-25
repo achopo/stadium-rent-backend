@@ -15,6 +15,8 @@ Route::get('/user', function (Request $request) {
 
 // API Version 1
 Route::prefix('v1')->group(function () {
+        Route::get('stadiums/{stadium}/availability', [StadiumController::class, 'availability']);
+
     Route::apiResource('stadiums', StadiumController::class);
     Route::apiResource('owners', OwnerController::class);
     Route::apiResource('rents', RentController::class);

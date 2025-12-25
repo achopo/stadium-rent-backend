@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\V1\StadiumResource;
 use App\Models\Stadium;
 use App\Filters\V1\StadiumFilter;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
+
 
 class StadiumController extends Controller
 {
@@ -26,7 +28,51 @@ class StadiumController extends Controller
 
         return StadiumResource::collection($query->paginate());
     }
+    public function availability(Stadium $stadium, Request $request)
+    {
+        $validated = $request->validate([
+            'date' => 'required|date|after_or_equal:today'
+        ]);
 
+        $date = $validated['date'];
+
+        $day = strtolower(Carbon::parse($date)->format('l'));
+
+        $scheudle = $stadium->working_schedule;
+
+
+        $start = (int) explode(':', $scheudle[$day]['from'])[0];
+        $end = (int) explode(':', $scheudle[$day]['to'])[0];
+
+
+        $hours = [];
+        for ($hour = $start; $hour <= $end; $hour++) {
+            $hours[] = $hour;
+        }
+
+        $rents = $stadium->rents()
+            ->whereDate('rent_datetime', $date)
+            ->whereIn('status', ['reserved', 'pending'])
+            ->get()
+            ->toArray();
+            
+        $bookedHours = [];
+        foreach ($rents as $rent) {
+            $bookedHours[] = (int) Carbon::parse($rent['rent_datetime'])->format('H');
+        }
+
+        $availableHours = array_values(array_diff($hours, $bookedHours));
+
+        if (Carbon::parse($date)->isToday()) {
+            $currentHour = Carbon::now('Africa/Casablanca')->hour;
+            $availableHours = array_values(array_filter($availableHours, fn($h) => $h > $currentHour));
+        }
+
+        return response()->json([
+            'date' => $date,
+            'available_slots' => $availableHours
+        ]);
+    }
     /**
      * Store a newly created stadium.
      */

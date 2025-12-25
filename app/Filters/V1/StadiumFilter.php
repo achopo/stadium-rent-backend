@@ -15,6 +15,7 @@ class StadiumFilter extends ApiFilter
         'numberPlayers' => ['eq', 'gt', 'gte', 'lt', 'lte'],
         'pricePerHour' => ['eq', 'gt', 'gte', 'lt', 'lte'],
         'surfaceType' => ['eq'],
+        'city' => ['eq'],
         'ownerUserId' => ['eq'],
     ];
 

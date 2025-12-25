@@ -5,6 +5,7 @@ namespace Database\Factories;
 use App\Models\Stadium;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
+use Carbon\Carbon;
 
 /**
  * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\Rent>
@@ -71,6 +72,16 @@ class RentFactory extends Factory
     }
 
     /**
+     * Generate random datetime with :00 minutes (on the hour)
+     */
+    protected function generateRentDatetime($startDate, $endDate): string
+    {
+        $date = fake()->dateTimeBetween($startDate, $endDate);
+        $hour = fake()->numberBetween(8, 22); // Hours between 8 AM and 10 PM
+        return Carbon::parse($date)->setTime($hour, 0, 0)->format('Y-m-d H:i:s');
+    }
+
+    /**
      * Define the model's default state.
      *
      * @return array<string, mixed>
@@ -87,7 +98,7 @@ class RentFactory extends Factory
             'client_user_id' => $isExternalClient ? null : User::factory()->verified(),
             'stadium_id' => Stadium::factory(),
             'manager_user_id' => fake()->optional(0.7)->passthrough(User::factory()->verified()),
-            'rent_datetime' => fake()->dateTimeBetween('-1 month', '+1 month'),
+            'rent_datetime' => $this->generateRentDatetime('-1 month', '+1 month'),
             'status' => fake()->randomElement(['reserved', 'pending', 'played', 'no_show', 'annulled']),
             'external_client_name' => $externalName,
             'external_client_phone' => $isExternalClient ? $this->generateMoroccanPhone() : null,
@@ -137,7 +148,7 @@ class RentFactory extends Factory
     {
         return $this->state(fn(array $attributes) => [
             'status' => 'played',
-            'rent_datetime' => fake()->dateTimeBetween('-1 month', '-1 day'),
+            'rent_datetime' => $this->generateRentDatetime('-1 month', '-1 day'),
         ]);
     }
 }

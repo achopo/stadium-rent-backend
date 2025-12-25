@@ -13,7 +13,7 @@ class StadiumController extends Controller
      */
     public function index()
     {
-        //
+        
     }
 
     /**

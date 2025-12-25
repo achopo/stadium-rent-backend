@@ -14,12 +14,12 @@ class StadiumFactory extends Factory
      * Moroccan cities with approximate coordinates (ASCII names for database compatibility)
      */
     protected array $moroccanLocations = [
+        'Tangier' => ['lat' => 35.7595, 'lng' => -5.8340],
         'Casablanca' => ['lat' => 33.5731, 'lng' => -7.5898],
         'Rabat' => ['lat' => 34.0209, 'lng' => -6.8416],
         'Marrakech' => ['lat' => 31.6295, 'lng' => -7.9811],
-        'Fes' => ['lat' => 34.0181, 'lng' => -5.0078],
-        'Tanger' => ['lat' => 35.7595, 'lng' => -5.8340],
         'Agadir' => ['lat' => 30.4278, 'lng' => -9.5981],
+        'Fes' => ['lat' => 34.0181, 'lng' => -5.0078],
         'Meknes' => ['lat' => 33.8730, 'lng' => -5.5407],
         'Oujda' => ['lat' => 34.6867, 'lng' => -1.9114],
         'Kenitra' => ['lat' => 34.2610, 'lng' => -6.5802],
@@ -81,31 +81,34 @@ class StadiumFactory extends Factory
         $lngOffset = fake()->randomFloat(4, -0.02, 0.02);
 
         $stadiumName = fake()->randomElement($this->stadiumPrefixes) . ' ' .
-            fake()->randomElement($this->stadiumSuffixes) . ' ' . $city;
+            fake()->randomElement($this->stadiumSuffixes);
 
         return [
             'owner_user_id' => Owner::factory(),
             'name' => $stadiumName,
             'matricule' => fake()->optional(0.7)->regexify('[A-Z]{2}-[0-9]{4}-' . substr($city, 0, 3)),
             'number_players' => fake()->randomElement([5, 6, 7, 8, 10, 11]),
-            'price_per_hour' => fake()->randomElement([15000, 20000, 25000, 30000, 35000, 40000, 50000]), // 150-500 MAD
+            'price_per_hour' => fake()->randomElement([100, 150, 200, 250, 300, 350, 400, 450, 500, 600, 700, 800, 900, 1000]), // 100-1000 DH
             'images' => [
-                'https://placehold.co/800x600/228B22/white?text=Stadium+1',
-                'https://placehold.co/800x600/228B22/white?text=Stadium+2',
-                'https://placehold.co/800x600/228B22/white?text=Stadium+3',
+                'casa.jpg',
+                'tangier.jpg',
+                'rabat.jpg',
+                'rabat2.jpg',
+                'marrakech.jpg',
             ],
+            'city' => $city,
             'latitude' => $location['lat'] + $latOffset,
             'longitude' => $location['lng'] + $lngOffset,
             'surface_type' => fake()->randomElement(['grass', 'ground']),
             'working_schedule' => [
-                'lundi' => ['ouverture' => '08:00', 'fermeture' => '23:00'],
-                'mardi' => ['ouverture' => '08:00', 'fermeture' => '23:00'],
-                'mercredi' => ['ouverture' => '08:00', 'fermeture' => '23:00'],
-                'jeudi' => ['ouverture' => '08:00', 'fermeture' => '23:00'],
-                'vendredi' => ['ouverture' => '14:00', 'fermeture' => '23:00'], // Prayer time consideration
-                'samedi' => ['ouverture' => '08:00', 'fermeture' => '00:00'],
-                'dimanche' => ['ouverture' => '08:00', 'fermeture' => '23:00'],
-            ],
+                'monday'    => ['from' => '08:00', 'to' => '23:00'],
+                'tuesday'   => ['from' => '08:00', 'to' => '23:00'],
+                'wednesday' => ['from' => '08:00', 'to' => '23:00'],
+                'thursday'  => ['from' => '08:00', 'to' => '23:00'],
+                'friday'    => ['from' => '07:00', 'to' => '23:00'],
+                'saturday'  => ['from' => '08:00', 'to' => '00:00'],
+                'sunday'    => ['from' => '08:00', 'to' => '23:00'],
+            ]
         ];
     }
 
@@ -127,5 +130,23 @@ class StadiumFactory extends Factory
         return $this->state(fn(array $attributes) => [
             'surface_type' => 'ground',
         ]);
+    }
+
+    /**
+     * Stadium in a specific city.
+     */
+    public function inCity(string $city): static
+    {
+        return $this->state(function (array $attributes) use ($city) {
+            $location = $this->moroccanLocations[$city] ?? $this->moroccanLocations['Casablanca'];
+            $latOffset = fake()->randomFloat(4, -0.02, 0.02);
+            $lngOffset = fake()->randomFloat(4, -0.02, 0.02);
+
+            return [
+                'city' => $city,
+                'latitude' => $location['lat'] + $latOffset,
+                'longitude' => $location['lng'] + $lngOffset,
+            ];
+        });
     }
 }
