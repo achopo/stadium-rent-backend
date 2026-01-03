@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -17,6 +18,7 @@ class Stadium extends Model
         'number_players',
         'price_per_hour',
         'images',
+        'city',
         'latitude',
         'longitude',
         'surface_type',
@@ -29,6 +31,60 @@ class Stadium extends Model
         'latitude' => 'decimal:8',
         'longitude' => 'decimal:8',
     ];
+
+    public function isOpen()
+    {
+        $now = Carbon::now();
+        $day = strtolower($now->format('l')); // Convert to lowercase: "monday"
+
+        // Check today's schedule
+        if (isset($this->working_schedule[$day])) {
+            $todaySchedule = $this->working_schedule[$day];
+
+            // If from or to is null, the stadium is closed today
+            if ($todaySchedule['from'] === null || $todaySchedule['to'] === null) {
+                // Continue to check yesterday's schedule for overnight cases
+            } else {
+                $from = Carbon::createFromFormat('H:i', $todaySchedule['from']);
+                $to = Carbon::createFromFormat('H:i', $todaySchedule['to']);
+
+                // Normal hours (e.g., 08:00 - 23:00)
+                if ($from->lessThan($to)) {
+                    if ($now->between($from, $to)) {
+                        return true;
+                    }
+                }
+
+                // Overnight hours (e.g., 20:00 - 02:00)
+                if ($from->greaterThan($to)) {
+                    if ($now->greaterThanOrEqualTo($from)) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        // Check if we're in the early hours of yesterday's overnight shift
+        $yesterday = strtolower($now->copy()->subDay()->format('l'));
+
+        if (isset($this->working_schedule[$yesterday])) {
+            $yesterdaySchedule = $this->working_schedule[$yesterday];
+
+            if ($yesterdaySchedule['from'] !== null && $yesterdaySchedule['to'] !== null) {
+                $from = Carbon::createFromFormat('H:i', $yesterdaySchedule['from']);
+                $to = Carbon::createFromFormat('H:i', $yesterdaySchedule['to']);
+
+                // Only check if it was an overnight shift
+                if ($from->greaterThan($to)) {
+                    if ($now->lessThanOrEqualTo($to)) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
 
     public function owner()
     {
