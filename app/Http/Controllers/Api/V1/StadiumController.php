@@ -25,9 +25,7 @@ class StadiumController extends Controller
         if (count($filterItems) > 0) {
             $query->where($filterItems);
         }
-        if ($request->has('owner') && $request->owner === 'yes') {
-            $query->where('owner_user_id', 2); // id owner with auth
-        }
+        
         return StadiumResource::collection($query->paginate());
     }
 

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AuthController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\V1\StadiumController;
@@ -15,7 +16,14 @@ Route::get('/user', function (Request $request) {
 
 // API Version 1
 Route::prefix('v1')->group(function () {
-        Route::get('stadiums/{stadium}/availability', [StadiumController::class, 'availability']);
+
+    Route::post('/login', [AuthController::class, 'login']);
+
+    Route::middleware('auth:sanctum')->group(function() {
+    Route::post('/logout', [AuthController::class, 'logout']);
+    });
+
+    Route::get('stadiums/{stadium}/availability', [StadiumController::class, 'availability']);
 
     Route::apiResource('stadiums', StadiumController::class);
     Route::apiResource('owners', OwnerController::class);
