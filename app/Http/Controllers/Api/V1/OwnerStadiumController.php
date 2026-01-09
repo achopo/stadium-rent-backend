@@ -1,0 +1,276 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Http\Resources\V1\OwnerStadiumResource;
+use App\Http\Resources\V1\StadiumResource;
+use App\Models\Owner;
+use App\Models\Stadium;
+use App\Models\StadiumManager;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+
+class OwnerStadiumController extends Controller
+{
+    /**
+     * Display a listing of the authenticated owner's stadiums.
+     */
+    public function index(Request $request)
+    {
+        $stadiums = Stadium::where('owner_user_id', 3)
+            ->with(['managers.user:id,name,last_name'])
+            ->paginate();
+
+        return OwnerStadiumResource::collection($stadiums);
+    }
+
+
+    public function AddManagerStadium(Request $request)
+    {
+
+        $exists = StadiumManager::where('user_id', $request->user_id)
+            ->where('stadium_id', $request->stadium_id)
+            ->exists();
+
+        if ($exists) {
+            return response()->json([
+                'message' => 'Manager already assigned to this stadium'
+            ], 422);
+        }
+
+        $user = User::find($request->user_id);
+
+        if ($user->status !== 'verified') {
+            return response()->json([
+                'message' => 'User must be verified to be a manager'
+            ], 422);
+        }
+
+        $data = StadiumManager::create([
+            'user_id' => $request->user_id,
+            'stadium_id' => $request->stadium_id,
+        ]);
+
+        return response()->json([
+            'message' => 'Manager added successfully',
+            'data' => $data
+        ], 201);
+    }
+
+    public function getUsers(Request $request)
+    {
+        $owner = Owner::findOrFail(3);
+        $stadiumIds = $owner->stadiums()->pluck('id');
+
+        $managerUserIds = StadiumManager::whereIn('stadium_id', $stadiumIds)
+            ->pluck('user_id');
+
+        $ownerUserIds = Owner::pluck('user_id');
+
+        $users = User::where('status', 'verified')
+            ->whereNotIn('id', $managerUserIds)
+            ->whereNotIn('id', $ownerUserIds)
+           ->where('id', '!=', 1)
+            ->when($request->search, function ($query) use ($request) {
+                $search = $request->search;
+                $query->where(function ($q) use ($search) {
+                    $q->where('name', 'like', "%{$search}%")
+                        ->orWhere('last_name', 'like', "%{$search}%")
+                        ->orWhere('cin', 'like', "%{$search}%");
+                });
+            })
+            ->get();
+
+        return response()->json([
+            'data' => $users
+        ]);
+    }
+    public function getManagers()
+    {
+        $owner = Owner::findorFail(3);
+        $stadiumIds = $owner->stadiums()->pluck('id');
+
+        $managers = StadiumManager::whereIn('stadium_id', $stadiumIds)
+            ->with(['user:id,name,last_name,cin,phone_number', 'stadium:id,name'])
+            ->get();
+
+        return response()->json([
+            'data' => $managers
+        ]);
+    }
+    /**
+     * Store a newly created stadium for the authenticated owner.
+     */
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'matricule' => 'required|string|max:255|unique:stadiums',
+            'numberPlayers' => 'required|integer|min:1',
+            'pricePerHour' => 'required|numeric|min:0',
+            'images' => 'required|array|min:1',
+            'images.*' => 'required|image|mimes:jpeg,png,jpg,gif|max:2048',
+            'city' => 'required|string|max:255',
+            'latitude' => 'required|numeric',
+            'longitude' => 'required|numeric',
+            'surfaceType' => 'required|string|in:grass,ground',
+            'workingSchedule' => 'required|array',
+            'workingSchedule.*' => 'required|array',
+            'workingSchedule.*.from' => 'required|date_format:H:i',
+            'workingSchedule.*.to' => 'required|date_format:H:i|after:workingSchedule.*.from',
+        ]);
+
+        $imagesPaths = [];
+
+        // Handle multiple image uploads
+        if ($request->hasFile('images')) {
+            foreach ($request->file('images') as $image) {
+                $path = $image->store('stadiums', 'public');
+                $imagesPaths[] = $path;
+            }
+        }
+
+        $stadium = Stadium::create([
+            'owner_user_id' => 3,
+            'name' => $validated['name'],
+            'matricule' => $validated['matricule'],
+            'number_players' => $validated['numberPlayers'],
+            'price_per_hour' => $validated['pricePerHour'],
+            'images' => $imagesPaths,
+            'city' => $validated['city'],
+            'latitude' => $validated['latitude'],
+            'longitude' => $validated['longitude'],
+            'surface_type' => $validated['surfaceType'],
+            'working_schedule' => $validated['workingSchedule'],
+        ]);
+
+        return response()->json([
+            'message' => 'Stadium created successfully',
+            'data' => new StadiumResource($stadium)
+        ], 201);
+    }
+
+    public function checkMatricule(Request $request)
+    {
+        $data = $request->validate([
+            'matricule' => 'required|string|max:100',
+            'id' => 'nullable|integer'
+        ]);
+
+        $matricule = $data['matricule'];
+        $stadiumId = $data['id'] ?? null;
+
+        $query = Stadium::where('matricule', $matricule);
+
+        if ($stadiumId) {
+            $query->where('id', '!=', $stadiumId);
+        }
+
+        $exists = $query->exists();
+
+        if ($exists) {
+            return response()->json([
+                'available' => false,
+            ], 200);
+        }
+
+        return response()->json([
+            'available' => true,
+        ], 200);
+    }
+    /**
+     * Display the specified stadium (only if owned by authenticated user).
+     */
+    public function show(Stadium $stadium)
+    {
+        // Check ownership
+        if ($stadium->owner_user_id !== 3) {
+            return response()->json([
+                'message' => 'Unauthorized. You do not own this stadium.'
+            ], 403);
+        }
+
+        return new StadiumResource($stadium);
+    }
+
+    /**
+     * Update the specified stadium (only if owned by authenticated user).
+     */
+    public function update(Request $request, Stadium $stadium)
+    {
+        // Check ownership
+        if ($stadium->owner_user_id !== 3) {
+            return response()->json([
+                'message' => 'Unauthorized. You do not own this stadium.'
+            ], 403);
+        }
+
+        $validated = $request->validate([
+            'name' => 'sometimes|string|max:255',
+            'matricule' => 'sometimes|string|max:255|unique:stadiums,matricule,' . $stadium->id,
+            'numberPlayers' => 'sometimes|integer|min:1',
+            'pricePerHour' => 'sometimes|numeric|min:0',
+            'images' => 'nullable|array',
+            'images.*' => 'image|mimes:jpeg,png,jpg,gif|max:2048',
+            'city' => 'nullable|string|max:255',
+            'latitude' => 'nullable|numeric',
+            'longitude' => 'nullable|numeric',
+            'surfaceType' => 'nullable|string|in:grass,ground',
+            'workingSchedule' => 'nullable|array',
+            'workingSchedule.*' => 'nullable|array',
+            'workingSchedule.*.from' => 'nullable|date_format:H:i',
+            'workingSchedule.*.to' => 'nullable|date_format:H:i',
+        ]);
+
+        $data = [];
+
+        if (isset($validated['name'])) $data['name'] = $validated['name'];
+        if (isset($validated['matricule'])) $data['matricule'] = $validated['matricule'];
+        if (isset($validated['numberPlayers'])) $data['number_players'] = $validated['numberPlayers'];
+        if (isset($validated['pricePerHour'])) $data['price_per_hour'] = $validated['pricePerHour'];
+        if (array_key_exists('city', $validated)) $data['city'] = $validated['city'];
+        if (array_key_exists('latitude', $validated)) $data['latitude'] = $validated['latitude'];
+        if (array_key_exists('longitude', $validated)) $data['longitude'] = $validated['longitude'];
+        if (array_key_exists('surfaceType', $validated)) $data['surface_type'] = $validated['surfaceType'];
+        if (array_key_exists('workingSchedule', $validated)) $data['working_schedule'] = $validated['workingSchedule'];
+
+        // Handle image uploads
+        if ($request->hasFile('images')) {
+            // Delete old images
+            if ($stadium->images) {
+                foreach ($stadium->images as $oldImage) {
+                    Storage::disk('public')->delete($oldImage);
+                }
+            }
+
+            // Upload new images
+            $imagesPaths = [];
+            foreach ($request->file('images') as $image) {
+                $path = $image->store('stadiums', 'public');
+                $imagesPaths[] = $path;
+            }
+            $data['images'] = $imagesPaths;
+        }
+
+        $stadium->update($data);
+
+        return response()->json([
+            'message' => 'Stadium updated successfully',
+            'data' => new StadiumResource($stadium)
+        ], 200);
+    }
+    public function destroy(Stadium $stadium)
+    {
+        if ($stadium->images) {
+            foreach ($stadium->images as $image) {
+                Storage::disk('public')->delete($image);
+            }
+        }
+
+        $stadium->delete();
+
+        return response()->json(['message' => 'Stadium deleted successfully']);
+    }
+}

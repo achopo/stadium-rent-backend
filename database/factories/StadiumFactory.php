@@ -11,6 +11,17 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 class StadiumFactory extends Factory
 {
     /**
+     * Available stadium images
+     */
+    protected array $availableImages = [
+        'stadiums/a7f3d9e2b1c4f6a8d9e1b2c3f4a5d6e7b8c9d0e1.jpg',
+        'stadiums/b9d2e4f6a8c1d3e5f7a9b1c3d5e7f9a1b3c5d7e9.jpg',
+        'stadiums/c3f5a7b9d1e3f5a7b9d1e3f5a7b9d1e3f5a7b9d1.jpg',
+        'stadiums/d8e1f3a5b7c9d1e3f5a7b9c1d3e5f7a9b1c3d5e7.jpg',
+        'stadiums/e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b2c4d6e8f0.jpg',
+    ];
+
+    /**
      * Moroccan cities with approximate coordinates (ASCII names for database compatibility)
      */
     protected array $moroccanLocations = [
@@ -83,19 +94,17 @@ class StadiumFactory extends Factory
         $stadiumName = fake()->randomElement($this->stadiumPrefixes) . ' ' .
             fake()->randomElement($this->stadiumSuffixes);
 
+        // Select 2-4 random images from available images
+        $numberOfImages = fake()->numberBetween(2, 4);
+        $selectedImages = fake()->randomElements($this->availableImages, $numberOfImages);
+
         return [
             'owner_user_id' => Owner::factory(),
             'name' => $stadiumName,
             'matricule' => fake()->optional(0.7)->regexify('[A-Z]{2}-[0-9]{4}-' . substr($city, 0, 3)),
             'number_players' => fake()->randomElement([5, 6, 7, 8, 10, 11]),
             'price_per_hour' => fake()->randomElement([100, 150, 200, 250, 300, 350, 400, 450, 500, 600, 700, 800, 900, 1000]), // 100-1000 DH
-            'images' => [
-                'casa.jpg',
-                'tangier.jpg',
-                'rabat.jpg',
-                'rabat2.jpg',
-                'marrakech.jpg',
-            ],
+            'images' => $selectedImages,
             'city' => $city,
             'latitude' => $location['lat'] + $latOffset,
             'longitude' => $location['lng'] + $lngOffset,
@@ -106,7 +115,7 @@ class StadiumFactory extends Factory
                 'wednesday' => ['from' => '08:00', 'to' => '23:00'],
                 'thursday'  => ['from' => '08:00', 'to' => '23:00'],
                 'friday'    => ['from' => '07:00', 'to' => '23:00'],
-                'saturday'  => ['from' => '08:00', 'to' => '00:00'],
+                'saturday'  => ['from' => '08:00', 'to' => '23:00'],
                 'sunday'    => ['from' => '08:00', 'to' => '23:00'],
             ]
         ];

@@ -3,6 +3,7 @@
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\V1\StadiumController;
+use App\Http\Controllers\Api\V1\OwnerStadiumController;
 use App\Http\Controllers\Api\V1\OwnerController;
 use App\Http\Controllers\Api\V1\RentController;
 use App\Http\Controllers\Api\V1\UserController;
@@ -15,9 +16,26 @@ Route::get('/user', function (Request $request) {
 
 // API Version 1
 Route::prefix('v1')->group(function () {
-        Route::get('stadiums/{stadium}/availability', [StadiumController::class, 'availability']);
 
-    Route::apiResource('stadiums', StadiumController::class);
+    // public stadium routes 
+    Route::get('stadiums', [StadiumController::class, 'index']);
+    Route::get('stadiums/{stadium}', [StadiumController::class, 'show']);
+    Route::get('stadiums/{stadium}/availability', [StadiumController::class, 'availability']);
+
+    // Owner routes   // middleware khso ykon hna
+    Route::prefix('owner')->group(function () {
+
+        Route::get('managers', [OwnerStadiumController::class, 'getManagers']);
+        Route::post('stadiums/check-matricule', [OwnerStadiumController::class, 'checkMatricule']);
+        Route::post('stadiums/managers', [OwnerStadiumController::class, 'AddManagerStadium']);
+        Route::get('users', [OwnerStadiumController::class, 'getUsers']);
+        Route::get('stadiums', [OwnerStadiumController::class, 'index']);
+        Route::post('stadiums', [OwnerStadiumController::class, 'store']);
+        Route::get('stadiums/{stadium}', [OwnerStadiumController::class, 'show']);
+        Route::post('stadiums/{stadium}', [OwnerStadiumController::class, 'update']);
+        Route::delete('stadiums/{stadium}', [OwnerStadiumController::class, 'destroy']);
+    });
+
     Route::apiResource('owners', OwnerController::class);
     Route::apiResource('rents', RentController::class);
     Route::apiResource('users', UserController::class);
