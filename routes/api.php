@@ -17,12 +17,14 @@ Route::get('/user', function (Request $request) {
 
 // API Version 1
 Route::prefix('v1')->group(function () {
-
-    Route::post('/login', [AuthController::class, 'login']);
-
-    Route::middleware('auth:sanctum')->group(function() {
-    Route::post('/logout', [AuthController::class, 'logout']);
+    Route::prefix('auth')->group(function () {
+        Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth:sanctum');
+        Route::post('/login', [AuthController::class, 'login'])->name('login');
+        Route::post('/register', [UserController::class, 'register']);
     });
+
+
+
 
     Route::get('stadiums/{stadium}/availability', [StadiumController::class, 'availability']);
 
@@ -32,7 +34,7 @@ Route::prefix('v1')->group(function () {
     Route::get('stadiums/{stadium}/availability', [StadiumController::class, 'availability']);
 
     // Owner routes   // middleware khso ykon hna
-    Route::prefix('owner')->group(function () {
+    Route::prefix('owner')->middleware(['auth:sanctum','role:owner'])->group(function () {
 
         Route::get('managers', [OwnerStadiumController::class, 'getManagers']);
         Route::post('stadiums/check-matricule', [OwnerStadiumController::class, 'checkMatricule']);

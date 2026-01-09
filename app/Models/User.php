@@ -41,6 +41,13 @@ class User extends Authenticatable
     ];
 
     /**
+     * The attributes that should be appended to model's array form.
+     *
+     * @var list<string>
+     */
+    protected $appends = ['role'];
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>
@@ -52,6 +59,22 @@ class User extends Authenticatable
         ];
     }
 
+    /**
+     * Get user's role based on related tables
+     */
+    public function getRoleAttribute()
+    {
+        if ($this->superAdmin()->exists()) {
+            return 'super_admin';
+        }
+        if ($this->owner()->exists()) {
+            return 'owner';
+        }
+        if ($this->stadiumManager()->exists()) {
+            return 'manager';
+        }
+        return 'client';
+    }
 
     public function superAdmin()
     {

@@ -27,6 +27,7 @@ class AuthController extends Controller
 
          if ($user->status !== 'verified') {
              return response()->json([
+                'verified' => false,
                 'message' => 'Account not verified',
             ], 403);
          }
