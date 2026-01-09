@@ -21,7 +21,6 @@ class UserResource extends JsonResource
             'cin' => $this->cin,
             'phoneNumber' => $this->phone_number,
             'status' => $this->status,
-            'cinImage' => $this->cin_image,
             'selfieImage' => $this->selfie_image,
             'createdAt' => $this->created_at,
             'updatedAt' => $this->updated_at,
