@@ -3,110 +3,73 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
-use App\Http\Resources\V1\RentResource;
 use App\Models\Rent;
 use Illuminate\Http\Request;
 
 class RentController extends Controller
 {
     /**
-     * Display a listing of rents.
+     * Create a new rent "reservation"
+     * Client or Manager
+     */
+    public function store(Request $request)
+{
+    $user = $request->user();
+
+    $validated = $request->validate([
+        'stadium_id' => 'required|exists:stadiums,id',
+        'rent_datetime' => 'required|date',
+        'external_client_name' => 'nullable|string|max:150',
+        'external_client_phone' => 'nullable|string|max:50',
+    ]);
+
+    /* status by default is pending*/
+    $status = 'pending';
+
+    // If the user is a manager, check if they manage this stadium
+    if ($user->role === 'manager') {
+        $managesStadium = $user->stadiumManager()->where('stadium_id', $validated['stadium_id'])->exists();
+
+        if ($managesStadium) {
+            /* if the condition is meet the status will be reserved because 
+            manager of this stadium has the right to approve a rent automatically */
+            $status = 'reserved';
+        }
+    }
+
+    $rent = Rent::create([
+        'stadium_id' => $validated['stadium_id'],
+        'rent_datetime' => $validated['rent_datetime'],
+        'client_user_id' => $user->role === 'client' ? $user->id : null,
+        'manager_user_id' => $user->role === 'manager' ? $user->id : null,
+        'external_client_name' => $validated['external_client_name'] ?? null,
+        'external_client_phone' => $validated['external_client_phone'] ?? null,
+        'status' => $status,
+    ]);
+
+    return response()->json($rent, 201);
+}
+
+    /**
+     * List rents for authenticated user
      */
     public function index(Request $request)
     {
-        $includeStadium = $request->query('includeStadium');
-        $includeClient = $request->query('includeClient');
-        $includeManager = $request->query('includeManager');
+        $user = $request->user();
 
-        $query = Rent::query();
+        /* here the rent will be searched based in staduim,client and manager*/
+        $query = Rent::with(['stadium', 'client', 'manager']);
 
-        if ($includeStadium) {
-            $query->with('stadium');
+        if ($user->role === 'client') {
+            $query->where('client_user_id', $user->id);
         }
 
-        if ($includeClient) {
-            $query->with('client');
+        if ($user->role === 'manager') {
+            $query->where('manager_user_id', $user->id);
         }
 
-        if ($includeManager) {
-            $query->with('manager');
-        }
-
-        return RentResource::collection($query->paginate());
-    }
-
-    /**
-     * Store a newly created rent.
-     */
-    public function store(Request $request)
-    {
-        $validated = $request->validate([
-            'stadiumId' => 'required|exists:stadiums,id',
-            'clientUserId' => 'required|exists:users,id',
-            'managerUserId' => 'nullable|exists:users,id',
-        ]);
-
-        $rent = Rent::create([
-            'stadium_id' => $validated['stadiumId'],
-            'client_user_id' => $validated['clientUserId'],
-            'manager_user_id' => $validated['managerUserId'] ?? null,
-        ]);
-
-        return new RentResource($rent);
-    }
-
-    /**
-     * Display the specified rent.
-     */
-    public function show(Request $request, Rent $rent)
-    {
-        $includeStadium = $request->query('includeStadium');
-        $includeClient = $request->query('includeClient');
-        $includeManager = $request->query('includeManager');
-
-        if ($includeStadium) {
-            $rent->load('stadium');
-        }
-
-        if ($includeClient) {
-            $rent->load('client');
-        }
-
-        if ($includeManager) {
-            $rent->load('manager');
-        }
-
-        return new RentResource($rent);
-    }
-
-    /**
-     * Update the specified rent.
-     */
-    public function update(Request $request, Rent $rent)
-    {
-        $validated = $request->validate([
-            'stadiumId' => 'sometimes|exists:stadiums,id',
-            'clientUserId' => 'sometimes|exists:users,id',
-            'managerUserId' => 'nullable|exists:users,id',
-        ]);
-
-        $data = [];
-        if (isset($validated['stadiumId'])) $data['stadium_id'] = $validated['stadiumId'];
-        if (isset($validated['clientUserId'])) $data['client_user_id'] = $validated['clientUserId'];
-        if (array_key_exists('managerUserId', $validated)) $data['manager_user_id'] = $validated['managerUserId'];
-
-        $rent->update($data);
-
-        return new RentResource($rent);
-    }
-
-    /**
-     * Remove the specified rent.
-     */
-    public function destroy(Rent $rent)
-    {
-        $rent->delete();
-
-        return response()->json(['message' => 'Rent deleted successfully']);
+        return response()->json(
+            $query->orderBy('rent_datetime')->paginate(10)
+        );
     }
 }

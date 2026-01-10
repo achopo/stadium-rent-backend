@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\V1\RentController;
 use App\Http\Controllers\Api\V1\UserController;
 use App\Http\Controllers\Api\V1\OwnerEarningController;
 use App\Http\Controllers\Api\V1\OwnerExpenseController;
+use App\Http\Controllers\Api\V1\RentAnnulationController;
 
 Route::get('/user', function (Request $request) {
     return $request->user();
@@ -23,7 +24,11 @@ Route::prefix('v1')->group(function () {
         Route::post('/register', [UserController::class, 'register']);
     });
 
-
+    // handle reservations "rents" routes
+    Route::prefix('reservations')->middleware('auth:sanctum')->group(function(){
+        Route::post('/create_rent',[RentController::class,'store']);
+        Route::get('/get_user_rents',[RentController::class,'index']);
+    });
 
 
     Route::get('stadiums/{stadium}/availability', [StadiumController::class, 'availability']);
@@ -33,7 +38,7 @@ Route::prefix('v1')->group(function () {
     Route::get('stadiums/{stadium}', [StadiumController::class, 'show']);
     Route::get('stadiums/{stadium}/availability', [StadiumController::class, 'availability']);
 
-    // Owner routes   // middleware khso ykon hna
+    // Owner routes   // middleware 
     Route::prefix('owner')->middleware(['auth:sanctum','role:owner'])->group(function () {
 
         Route::get('managers', [OwnerStadiumController::class, 'getManagers']);
