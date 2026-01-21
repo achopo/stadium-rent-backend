@@ -18,21 +18,37 @@ class RentController extends Controller
 
     $validated = $request->validate([
         'stadium_id' => 'required|exists:stadiums,id',
-        'rent_datetime' => 'required|date',
+        'rent_datetime' => 'required|date|after_or_equal:now',
         'external_client_name' => 'nullable|string|max:150',
         'external_client_phone' => 'nullable|string|max:50',
+    ],
+    [
+        'rent_datetime.after_or_equal' =>
+            'You cannot create a rent in the past. Please choose a future date and time.',
     ]);
 
-    /* status by default is pending*/
+    // Check if this stadium is already rented at this datetime
+    $rentExists = Rent::where('stadium_id', $validated['stadium_id'])
+        ->where('rent_datetime', $validated['rent_datetime'])
+        ->whereIn('status', ['pending', 'reserved'])
+        ->exists();
+
+    if ($rentExists) {
+        return response()->json([
+            'message' => 'This stadium is already reserved at the selected date and time.'
+        ], 409);
+    }
+
+    // Default status
     $status = 'pending';
 
-    // If the user is a manager, check if they manage this stadium
+    // Manager auto-approval logic
     if ($user->role === 'manager') {
-        $managesStadium = $user->stadiumManager()->where('stadium_id', $validated['stadium_id'])->exists();
+        $managesStadium = $user->stadiumManager()
+            ->where('stadium_id', $validated['stadium_id'])
+            ->exists();
 
         if ($managesStadium) {
-            /* if the condition is meet the status will be reserved because 
-            manager of this stadium has the right to approve a rent automatically */
             $status = 'reserved';
         }
     }
@@ -49,6 +65,64 @@ class RentController extends Controller
 
     return response()->json($rent, 201);
 }
+
+    /**
+     * Client updates their rent (date only, before approval)
+     */
+    public function updateByClient(Request $request, Rent $rent)
+    {
+        $user = $request->user();
+
+        if ($rent->client_user_id !== $user->id) {
+            return response()->json(['message' => 'Not your rent'], 403);
+        }
+
+        if ($rent->status !== 'pending') {
+            return response()->json([
+                'message' => 'You can only update a pending rent'
+            ], 409);
+        }
+
+        $validated = $request->validate([
+            'rent_datetime' => 'required|date|after_or_equal:now',
+        ]);
+
+        $rent->update([
+            'rent_datetime' => $validated['rent_datetime'],
+        ]);
+
+        return response()->json($rent);
+    }
+
+
+    /**
+     *  Manager updates rent status
+     */
+    public function updateStatusByManager(Request $request, Rent $rent)
+    {
+        $user = $request->user();
+
+        // Must be the manager of this stadium
+        $managesStadium = $user->stadiumManager()
+            ->where('stadium_id', $rent->stadium_id)
+            ->exists();
+
+        if (!$managesStadium) {
+            return response()->json(['message' => 'Not allowed'], 403);
+        }
+
+        $validated = $request->validate([
+            'status' => 'required|in:reserved,annulled',
+        ]);
+
+        $rent->update([
+            'status' => $validated['status'],
+        ]);
+
+        return response()->json($rent);
+    }
+
+
 
     /**
      * List rents for authenticated user

@@ -28,6 +28,10 @@ Route::prefix('v1')->group(function () {
     Route::prefix('reservations')->middleware('auth:sanctum')->group(function(){
         Route::post('/create_rent',[RentController::class,'store']);
         Route::get('/get_user_rents',[RentController::class,'index']);
+        Route::put('/{rent}',[RentController::class, 'updateByClient']);
+        Route::put('/{rent}/status',[RentController::class, 'updateStatusByManager'] )->middleware(['auth:sanctum', 'role:manager']);
+        Route::post('/{rent}/cancel-request',[RentAnnulationController::class, 'request']);
+        Route::put('cancel-requests/{annulation}',[RentAnnulationController::class, 'decide'])->middleware('role:manager,super_admin');
     });
 
 
