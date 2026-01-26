@@ -15,12 +15,10 @@ use Illuminate\Support\Facades\Storage;
 
 class OwnerStadiumController extends Controller
 {
-    
     public function index(Request $request)
     {
-        
         $ownerId = Auth::user()->owner->user_id;
-        
+
         $stadiums = Stadium::where('owner_user_id', $ownerId)
             ->with(['managers.user:id,name,last_name'])
             ->paginate();
@@ -71,11 +69,48 @@ class OwnerStadiumController extends Controller
         ], 201);
     }
 
+    public function removeManagerStadium(Request $request)
+    {
+        $validated = $request->validate([
+            'user_id' => 'required|exists:users,id',
+            'stadium_id' => 'required|exists:stadiums,id',
+        ]);
+
+        $stadium = Stadium::findOrFail($validated['stadium_id']);
+
+        if ($stadium->owner_user_id !== Auth::user()->owner->user_id) {
+            return response()->json([
+                'message' => 'Unauthorized. You do not own this stadium.'
+            ], 403);
+        }
+
+        $stadiumManager = StadiumManager::where('user_id', $validated['user_id'])
+            ->where('stadium_id', $validated['stadium_id'])
+            ->first();
+
+        if (!$stadiumManager) {
+            return response()->json([
+                'message' => 'Manager is not assigned to this stadium'
+            ], 404);
+        }
+
+        $stadiumManager->delete();
+
+        return response()->json([
+            'message' => 'Manager unassigned successfully'
+        ], 200);
+    }
+
     public function getUsers(Request $request)
     {
+        $request->validate([
+            'search' => 'required|string|min:3',
+            'search_type' => 'required|in:cin,phone_number'
+        ]);
+
         $ownerId = Auth::user()->owner->user_id;
         $owner = Owner::findOrFail($ownerId);
-        
+
         $stadiumIds = $owner->stadiums()->pluck('id');
 
         $managerUserIds = StadiumManager::whereIn('stadium_id', $stadiumIds)
@@ -83,22 +118,26 @@ class OwnerStadiumController extends Controller
 
         $ownerUserIds = Owner::pluck('user_id');
 
-        $users = User::where('status', 'verified')
+        $searchValue = $request->search;
+        $searchType = $request->search_type;
+
+        $user = User::where('status', 'verified')
             ->whereNotIn('id', $managerUserIds)
             ->whereNotIn('id', $ownerUserIds)
-            ->where('id', '!=', 1) // Exclude current authenticated user
-            ->when($request->search, function ($query) use ($request) {
-                $search = $request->search;
-                $query->where(function ($q) use ($search) {
-                    $q->where('name', 'like', "%{$search}%")
-                        ->orWhere('last_name', 'like', "%{$search}%")
-                        ->orWhere('cin', 'like', "%{$search}%");
-                });
-            })
-            ->get();
+            ->where('id', '!=', 1)
+            ->where($searchType, $searchValue)
+            ->first();
+
+        if (!$user) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No user found with this ' . ($searchType === 'cin' ? 'CIN' : 'phone number')
+            ], 404);
+        }
 
         return response()->json([
-            'data' => $users
+            'success' => true,
+            'data' => $user
         ]);
     }
 
@@ -106,7 +145,7 @@ class OwnerStadiumController extends Controller
     {
         $ownerId = Auth::user()->owner->user_id;
         $owner = Owner::findOrFail($ownerId);
-        
+
         $stadiumIds = $owner->stadiums()->pluck('id');
 
         $managers = StadiumManager::whereIn('stadium_id', $stadiumIds)
@@ -118,9 +157,6 @@ class OwnerStadiumController extends Controller
         ]);
     }
 
-    /**
-     * Store a newly created stadium for the authenticated owner.
-     */
     public function store(Request $request)
     {
         $validated = $request->validate([
@@ -142,7 +178,6 @@ class OwnerStadiumController extends Controller
 
         $imagesPaths = [];
 
-        // Handle multiple image uploads
         if ($request->hasFile('images')) {
             foreach ($request->file('images') as $image) {
                 $path = $image->store('stadiums', 'public');
@@ -193,7 +228,6 @@ class OwnerStadiumController extends Controller
         ], 200);
     }
 
-   
     public function show(Stadium $stadium)
     {
         if ($stadium->owner_user_id !== Auth::user()->owner->user_id) {
@@ -205,9 +239,6 @@ class OwnerStadiumController extends Controller
         return new StadiumResource($stadium);
     }
 
-    /**
-     * Update the specified stadium (only if owned by authenticated user).
-     */
     public function update(Request $request, Stadium $stadium)
     {
         if ($stadium->owner_user_id !== Auth::user()->owner->user_id) {

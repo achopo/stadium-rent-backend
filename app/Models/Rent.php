@@ -7,8 +7,21 @@ use Illuminate\Database\Eloquent\Model;
 
 class Rent extends Model
 {
-    /** @use HasFactory<\Database\Factories\RentFactory> */
     use HasFactory;
+    
+    protected $fillable = [
+        'stadium_id',
+        'rent_datetime',
+        'client_user_id',
+        'manager_user_id',
+        'external_client_name',
+        'external_client_phone',
+        'status',
+    ];
+
+    protected $casts = [
+        'rent_datetime' => 'datetime',
+    ];
 
     public function client()
     {
