@@ -32,25 +32,28 @@ class OwnerController extends Controller
 
     /**
      * Store a newly created owner.
+     * note that this store method will be accessible only by the super admin
      */
+
+
     public function store(Request $request)
-    {
-        $validated = $request->validate([
-            'userId' => 'required|exists:users,id|unique:owners,user_id',
-            'numberStadiums' => 'nullable|integer|min:0',
-            'subscriptionEnd' => 'nullable|date',
-            'addedBySuperAdmin' => 'nullable|exists:super_admins,user_id',
-        ]);
+{
+    $validated = $request->validate([
+        'userId' => 'required|exists:users,id|unique:owners,user_id',
+        'numberStadiums' => 'nullable|integer|min:0',
+        'subscriptionEnd' => 'nullable|date',
+    ]);
 
-        $owner = Owner::create([
-            'user_id' => $validated['userId'],
-            'number_stadiums' => $validated['numberStadiums'] ?? 0,
-            'subscription_end' => $validated['subscriptionEnd'] ?? null,
-            'added_by_super_admin' => $validated['addedBySuperAdmin'] ?? null,
-        ]);
+    $owner = Owner::create([
+        'user_id' => $validated['userId'],
+        'number_stadiums' => $validated['numberStadiums'] ?? 0,
+        'subscription_end' => $validated['subscriptionEnd'] ?? null,
+        'added_by_super_admin' => $request->user()->id, //secure (only the superadmin id will be stored here)
+    ]);
 
-        return new OwnerResource($owner);
-    }
+    return new OwnerResource($owner);
+}
+
 
     /**
      * Display the specified owner.
@@ -74,23 +77,32 @@ class OwnerController extends Controller
     /**
      * Update the specified owner.
      */
-    public function update(Request $request, Owner $owner)
-    {
-        $validated = $request->validate([
-            'numberStadiums' => 'sometimes|integer|min:0',
-            'subscriptionEnd' => 'nullable|date',
-            'addedBySuperAdmin' => 'nullable|exists:super_admins,user_id',
-        ]);
 
-        $data = [];
-        if (isset($validated['numberStadiums'])) $data['number_stadiums'] = $validated['numberStadiums'];
-        if (array_key_exists('subscriptionEnd', $validated)) $data['subscription_end'] = $validated['subscriptionEnd'];
-        if (array_key_exists('addedBySuperAdmin', $validated)) $data['added_by_super_admin'] = $validated['addedBySuperAdmin'];
+     public function update(Request $request, Owner $owner)
+{
+    $validated = $request->validate([
+        'numberStadiums' => 'sometimes|integer|min:0',
+        'subscriptionEnd' => 'nullable|date',
+    ]);
 
-        $owner->update($data);
+    $data = [];
 
-        return new OwnerResource($owner);
+    if (isset($validated['numberStadiums'])) {
+        $data['number_stadiums'] = $validated['numberStadiums'];
     }
+
+    if (array_key_exists('subscriptionEnd', $validated)) {
+        $data['subscription_end'] = $validated['subscriptionEnd'];
+    }
+
+    // OPTIONAL: update audit info
+    $data['added_by_super_admin'] = $request->user()->id;
+
+    $owner->update($data);
+
+    return new OwnerResource($owner);
+}
+
 
     /**
      * Remove the specified owner.

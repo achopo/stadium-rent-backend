@@ -12,8 +12,7 @@ use App\Http\Controllers\Api\V1\UserController;
 use App\Http\Controllers\Api\V1\OwnerEarningController;
 use App\Http\Controllers\Api\V1\OwnerExpenseController;
 use App\Http\Controllers\Api\V1\RentAnnulationController;
-
-
+use App\Http\Controllers\Api\V1\SuperAdminController;
 
 // API Version 1
 Route::prefix('v1')->group(function () {
@@ -65,9 +64,17 @@ Route::prefix('v1')->group(function () {
     Route::delete('stadiums/{stadium}', [OwnerStadiumController::class, 'destroy']);
 });
 
-    Route::apiResource('owners', OwnerController::class);
+    
     Route::apiResource('rents', RentController::class);
     Route::apiResource('users', UserController::class);
     Route::apiResource('owner-earnings', OwnerEarningController::class);
     Route::apiResource('owner-expenses', OwnerExpenseController::class);
+
+    Route::prefix('super-admin')
+    ->middleware(['auth:sanctum', 'role:super_admin'])
+    ->group(function () {
+        Route::patch('users/{user}/change-status', [SuperAdminController::class, 'updateUserStatus']);
+        Route::apiResource('owners', OwnerController::class);
+    });
+
 });
